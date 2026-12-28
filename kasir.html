@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kasir</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero"><div class="wrap hero-in">
+  <a class="tautan" href="index.html">Halaman Pemesanan</a>
+  <h1 id="namaToko">Geprek Sambal Mantap</h1>
+  <p class="tag">Kasir &middot; pesanan masuk otomatis (realtime)</p>
+</div></header>
+
+<div class="wrap">
+  <h2>Pesanan Masuk <span class="badge-count" id="jml">0</span></h2>
+  <div id="daftar"><p class="kosong">Belum ada pesanan.</p></div>
+</div>
+
+<footer id="footer">Geprek Sambal Mantap &middot; Kasir</footer>
+
+<script type="module">
+import { TOKO, firebaseConfig } from "./config.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, onSnapshot, query, orderBy, doc, updateDoc }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+const koleksi = collection(db, "pesanan");
+
+document.getElementById("namaToko").textContent = TOKO.nama;
+document.getElementById("footer").textContent = TOKO.nama + " · Kasir";
+document.title = TOKO.nama + " - Kasir";
+
+const rupiah = n => "Rp" + (n||0).toLocaleString("id-ID");
+const box = document.getElementById("daftar");
+const jml = document.getElementById("jml");
+
+box.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-id]");
+  if (b) await updateDoc(doc(db, "pesanan", b.dataset.id), { status:"selesai" });
+});
+
+const jam = t => (t && t.toDate) ? t.toDate().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}) : "";
+
+const q = query(koleksi, orderBy("waktu","desc"));
+onSnapshot(q, snap => {
+  if (snap.empty){ box.innerHTML='<p class="kosong">Belum ada pesanan.</p>'; jml.textContent="0"; return; }
+  let belum = 0;
+  box.innerHTML = "";
+  snap.forEach(d => {
+    const o = d.data();
+    const selesai = o.status === "selesai";
+    if (!selesai) belum++;
+    const items = Array.isArray(o.items) ? o.items : [];
+    const baris = items.map(it => `<li><span>${it.menu} <small>x${it.jumlah}</small></span><span>${rupiah(it.subtotal)}</span></li>`).join("");
+    const catatan = o.catatan ? `<div class="catatan">Catatan: ${o.catatan}</div>` : "";
+    box.innerHTML += `
+      <div class="pesanan ${selesai?"selesai":""}">
+        <div class="atas">
+          <div>
+            <span class="pemesan">${o.nama_pemesan||"-"}</span><span class="meja">Meja ${o.meja||"-"}</span>
+            <div style="font-size:.76rem;color:#8a8475">${jam(o.waktu)}${selesai?" · selesai":""}</div>
+          </div>
+          ${selesai?"":`<button class="btn-selesai" data-id="${d.id}">Selesai</button>`}
+        </div>
+        ${catatan}
+        <ul>${baris}</ul>
+        <div class="total-row"><span>Total</span><b>${rupiah(o.total)}</b></div>
+      </div>`;
+  });
+  jml.textContent = belum;
+});
+</script>
+</body>
+</html>

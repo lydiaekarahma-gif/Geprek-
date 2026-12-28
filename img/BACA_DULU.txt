@@ -1,0 +1,1 @@
+Gambar menu berupa ilustrasi SVG (img/*.svg). Mau pakai foto asli? Taruh fotonya di sini lalu ubah nama file di kolom gambar pada config.js. Jika file tidak ditemukan, otomatis tampil emoji.
